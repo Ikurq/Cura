@@ -38,10 +38,13 @@ class TimetableFragment : Fragment() {
     private var _binding: FragmentTimetableBinding? = null
     private val binding get() = _binding!!
 
-    enum class ViewMode { MONTH, DAY }
+    enum class ViewMode { MONTH, WEEK, DAY }
     private var currentViewMode = ViewMode.MONTH
     private lateinit var monthPagerAdapter: MonthPagerAdapter
     private var selectedMonthCal = Calendar.getInstance()
+
+    private lateinit var weekPagerAdapter: WeekPagerAdapter
+    private var selectedWeekStartCal = WeekCalendarHelper.getWeekStartCalendar(Calendar.getInstance())
 
     private lateinit var pagerAdapter: SchedulePagerAdapter
     private var selectedDate = Calendar.getInstance()
@@ -94,7 +97,11 @@ class TimetableFragment : Fragment() {
 
         val appPrefs = requireContext().getSharedPreferences(CuraConstants.PREFS_APP, Context.MODE_PRIVATE)
         val defaultView = appPrefs.getString(CuraConstants.KEY_DEFAULT_TIMETABLE_VIEW, CuraConstants.VIEW_MODE_MONTH)
-        currentViewMode = if (defaultView == CuraConstants.VIEW_MODE_DAY) ViewMode.DAY else ViewMode.MONTH
+        currentViewMode = when (defaultView) {
+            CuraConstants.VIEW_MODE_DAY -> ViewMode.DAY
+            CuraConstants.VIEW_MODE_WEEK -> ViewMode.WEEK
+            else -> ViewMode.MONTH
+        }
 
         monthPagerAdapter = MonthPagerAdapter(this)
         binding.monthViewPager.adapter = monthPagerAdapter
@@ -104,6 +111,37 @@ class TimetableFragment : Fragment() {
             override fun onPageSelected(position: Int) {
                 selectedMonthCal = monthPagerAdapter.getMonthForPosition(position)
                 if (currentViewMode == ViewMode.MONTH) {
+                    val today = Calendar.getInstance()
+                    selectedDate = if (
+                        selectedMonthCal.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+                        selectedMonthCal.get(Calendar.MONTH) == today.get(Calendar.MONTH)
+                    ) {
+                        today
+                    } else {
+                        (selectedMonthCal.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1) }
+                    }
+                    updateDateText()
+                }
+            }
+        })
+
+        weekPagerAdapter = WeekPagerAdapter(this)
+        binding.weekViewPager.adapter = weekPagerAdapter
+        binding.weekViewPager.setCurrentItem(weekPagerAdapter.centerPosition, false)
+
+        binding.weekViewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                selectedWeekStartCal = weekPagerAdapter.getWeekStartForPosition(position)
+                if (currentViewMode == ViewMode.WEEK) {
+                    val currentWeekPos = weekPagerAdapter.getPositionForDate(selectedDate)
+                    if (currentWeekPos != position) {
+                        val today = Calendar.getInstance()
+                        selectedDate = if (weekPagerAdapter.getPositionForDate(today) == position) {
+                            today
+                        } else {
+                            selectedWeekStartCal.clone() as Calendar
+                        }
+                    }
                     updateDateText()
                 }
             }
@@ -123,41 +161,28 @@ class TimetableFragment : Fragment() {
         })
 
         applyViewMode(currentViewMode)
-        
-        binding.prevDayButton.setOnClickListener {
-            if (currentViewMode == ViewMode.MONTH) {
-                binding.monthViewPager.setCurrentItem(binding.monthViewPager.currentItem - 1, true)
-            } else {
-                binding.timetableViewPager.setCurrentItem(binding.timetableViewPager.currentItem - 1, true)
-            }
-        }
 
-        binding.nextDayButton.setOnClickListener {
-            if (currentViewMode == ViewMode.MONTH) {
-                binding.monthViewPager.setCurrentItem(binding.monthViewPager.currentItem + 1, true)
-            } else {
-                binding.timetableViewPager.setCurrentItem(binding.timetableViewPager.currentItem + 1, true)
-            }
-        }
+        binding.prevDayButton.setOnClickListener { stepCurrentPager(-1) }
+        binding.nextDayButton.setOnClickListener { stepCurrentPager(1) }
 
         binding.btnResetToToday.setOnClickListener {
             selectedDate = Calendar.getInstance()
             selectedMonthCal = Calendar.getInstance()
-            binding.monthViewPager.setCurrentItem(monthPagerAdapter.centerPosition, true)
-            binding.timetableViewPager.setCurrentItem(pagerAdapter.centerPosition, true)
+            selectedWeekStartCal = WeekCalendarHelper.getWeekStartCalendar(selectedDate)
+            binding.monthViewPager.setCurrentItem(monthPagerAdapter.centerPosition, currentViewMode == ViewMode.MONTH)
+            binding.weekViewPager.setCurrentItem(weekPagerAdapter.centerPosition, currentViewMode == ViewMode.WEEK)
+            binding.timetableViewPager.setCurrentItem(pagerAdapter.centerPosition, currentViewMode == ViewMode.DAY)
             updateDateText()
         }
 
         binding.btnModeDay.setOnClickListener {
-            if (currentViewMode != ViewMode.DAY) {
-                applyViewMode(ViewMode.DAY)
-            }
+            if (currentViewMode != ViewMode.DAY) applyViewMode(ViewMode.DAY)
         }
-
+        binding.btnModeWeek.setOnClickListener {
+            if (currentViewMode != ViewMode.WEEK) applyViewMode(ViewMode.WEEK)
+        }
         binding.btnModeMonth.setOnClickListener {
-            if (currentViewMode != ViewMode.MONTH) {
-                applyViewMode(ViewMode.MONTH)
-            }
+            if (currentViewMode != ViewMode.MONTH) applyViewMode(ViewMode.MONTH)
         }
 
         binding.btnExportSchedule.setOnClickListener {
@@ -202,40 +227,64 @@ class TimetableFragment : Fragment() {
         }
     }
 
+    private fun stepCurrentPager(delta: Int) {
+        val pager = when (currentViewMode) {
+            ViewMode.MONTH -> binding.monthViewPager
+            ViewMode.WEEK -> binding.weekViewPager
+            ViewMode.DAY -> binding.timetableViewPager
+        }
+        pager.setCurrentItem(pager.currentItem + delta, true)
+    }
+
     fun applyViewMode(mode: ViewMode) {
         currentViewMode = mode
-        if (mode == ViewMode.MONTH) {
-            binding.monthViewPager.visibility = View.VISIBLE
-            binding.timetableViewPager.visibility = View.GONE
-            binding.dayOfWeekHeaderLayout.visibility = View.VISIBLE
+        binding.monthViewPager.visibility = if (mode == ViewMode.MONTH) View.VISIBLE else View.GONE
+        binding.weekViewPager.visibility = if (mode == ViewMode.WEEK) View.VISIBLE else View.GONE
+        binding.timetableViewPager.visibility = if (mode == ViewMode.DAY) View.VISIBLE else View.GONE
+        binding.dayOfWeekHeaderLayout.visibility = if (mode == ViewMode.DAY) View.GONE else View.VISIBLE
 
-            binding.btnModeDay.setBackgroundResource(android.R.color.transparent)
-            binding.btnModeDay.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.text_secondary))
-            binding.btnModeDay.typeface = android.graphics.Typeface.DEFAULT
+        updateModeTabStyles(mode)
 
-            binding.btnModeMonth.setBackgroundResource(R.drawable.bg_segmented_selected)
-            binding.btnModeMonth.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.background))
-            binding.btnModeMonth.typeface = android.graphics.Typeface.DEFAULT_BOLD
-
-            val monthPos = monthPagerAdapter.getPositionForDate(selectedDate)
-            binding.monthViewPager.setCurrentItem(monthPos, false)
-        } else {
-            binding.monthViewPager.visibility = View.GONE
-            binding.timetableViewPager.visibility = View.VISIBLE
-            binding.dayOfWeekHeaderLayout.visibility = View.GONE
-
-            binding.btnModeDay.setBackgroundResource(R.drawable.bg_segmented_selected)
-            binding.btnModeDay.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.background))
-            binding.btnModeDay.typeface = android.graphics.Typeface.DEFAULT_BOLD
-
-            binding.btnModeMonth.setBackgroundResource(android.R.color.transparent)
-            binding.btnModeMonth.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.text_secondary))
-            binding.btnModeMonth.typeface = android.graphics.Typeface.DEFAULT
-
-            val dayPos = pagerAdapter.getPositionForDate(selectedDate)
-            binding.timetableViewPager.setCurrentItem(dayPos, false)
+        when (mode) {
+            ViewMode.MONTH -> {
+                val monthPos = monthPagerAdapter.getPositionForDate(selectedDate)
+                binding.monthViewPager.setCurrentItem(monthPos, false)
+                selectedMonthCal = monthPagerAdapter.getMonthForPosition(monthPos)
+            }
+            ViewMode.WEEK -> {
+                val weekPos = weekPagerAdapter.getPositionForDate(selectedDate)
+                binding.weekViewPager.setCurrentItem(weekPos, false)
+                selectedWeekStartCal = weekPagerAdapter.getWeekStartForPosition(weekPos)
+            }
+            ViewMode.DAY -> {
+                val dayPos = pagerAdapter.getPositionForDate(selectedDate)
+                binding.timetableViewPager.setCurrentItem(dayPos, false)
+            }
         }
         updateDateText()
+    }
+
+    private fun updateModeTabStyles(activeMode: ViewMode) {
+        val ctx = requireContext()
+        val selectedTextColor = ContextCompat.getColor(ctx, R.color.background)
+        val unselectedTextColor = ContextCompat.getColor(ctx, R.color.text_secondary)
+        val buttons = listOf(
+            ViewMode.DAY to binding.btnModeDay,
+            ViewMode.WEEK to binding.btnModeWeek,
+            ViewMode.MONTH to binding.btnModeMonth
+        )
+        buttons.forEach { (mode, button) ->
+            val isSelected = mode == activeMode
+            if (isSelected) {
+                button.setBackgroundResource(R.drawable.bg_segmented_selected)
+                button.setTextColor(selectedTextColor)
+                button.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            } else {
+                button.setBackgroundResource(android.R.color.transparent)
+                button.setTextColor(unselectedTextColor)
+                button.typeface = android.graphics.Typeface.DEFAULT
+            }
+        }
     }
 
     fun onMonthDayClicked(day: MonthDay) {
@@ -246,20 +295,32 @@ class TimetableFragment : Fragment() {
         applyViewMode(ViewMode.DAY)
     }
 
-
-
-    private fun updateDateText() {
-        if (currentViewMode == ViewMode.MONTH) {
-            val year = selectedMonthCal.get(Calendar.YEAR)
-            val month = selectedMonthCal.get(Calendar.MONTH)
-            binding.selectedDateText.text = MonthCalendarHelper.formatYearMonthTitle(year, month)
-        } else {
-            val sdf = SimpleDateFormat("yyyy年M月d日 (E)", Locale.JAPAN)
-            binding.selectedDateText.text = sdf.format(selectedDate.time)
+    fun onWeekDayClicked(day: WeekDay) {
+        val targetCal = Calendar.getInstance().apply {
+            timeInMillis = day.startOfDayMillis
         }
+        selectedDate = targetCal
+        applyViewMode(ViewMode.DAY)
     }
 
-
+    private fun updateDateText() {
+        binding.selectedDateText.text = when (currentViewMode) {
+            ViewMode.MONTH -> {
+                val year = selectedMonthCal.get(Calendar.YEAR)
+                val month = selectedMonthCal.get(Calendar.MONTH)
+                MonthCalendarHelper.formatYearMonthTitle(year, month)
+            }
+            ViewMode.WEEK -> {
+                WeekCalendarHelper.formatWeekRangeTitle(
+                    WeekCalendarHelper.generateWeekDays(selectedWeekStartCal)
+                )
+            }
+            ViewMode.DAY -> {
+                val sdf = SimpleDateFormat("yyyy年M月d日 (E)", Locale.JAPAN)
+                sdf.format(selectedDate.time)
+            }
+        }
+    }
 
     private fun initialLoad() {
         val sources = loadCalendarSources()
@@ -268,6 +329,7 @@ class TimetableFragment : Fragment() {
 
     fun notifyFragments() {
         if (::pagerAdapter.isInitialized) pagerAdapter.refresh()
+        if (::weekPagerAdapter.isInitialized) weekPagerAdapter.refresh()
         if (::monthPagerAdapter.isInitialized) monthPagerAdapter.refresh()
     }
 
@@ -916,6 +978,34 @@ class TimetableFragment : Fragment() {
 
         fun getPositionForDate(date: Calendar): Int {
             return MonthCalendarHelper.getPositionForYearMonth(date.get(Calendar.YEAR), date.get(Calendar.MONTH), centerPosition, baseCal)
+        }
+
+        fun refresh() {
+            refreshId++
+            notifyDataSetChanged()
+        }
+    }
+
+    private inner class WeekPagerAdapter(fragment: Fragment) : FragmentStateAdapter(fragment) {
+        val centerPosition = 10000
+        private val baseCal = Calendar.getInstance()
+        private var refreshId = 0L
+
+        override fun getItemId(position: Int): Long = (position.toLong() shl 32) or (refreshId and 0xFFFFFFFFL)
+        override fun containsItem(itemId: Long): Boolean = (itemId and 0xFFFFFFFFL) == (refreshId and 0xFFFFFFFFL)
+        override fun getItemCount(): Int = centerPosition * 2
+
+        override fun createFragment(position: Int): Fragment {
+            val weekStart = getWeekStartForPosition(position)
+            return WeekPageFragment.newInstance(weekStart.timeInMillis)
+        }
+
+        fun getWeekStartForPosition(position: Int): Calendar {
+            return WeekCalendarHelper.getWeekStartForPosition(position, centerPosition, baseCal)
+        }
+
+        fun getPositionForDate(date: Calendar): Int {
+            return WeekCalendarHelper.getPositionForDate(date, centerPosition, baseCal)
         }
 
         fun refresh() {

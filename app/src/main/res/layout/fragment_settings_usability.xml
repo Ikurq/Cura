@@ -63,6 +63,24 @@
                         android:textColor="@color/text_tertiary" />
 
                     <RadioButton
+                        android:id="@+id/radioDefaultWeek"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="カレンダー（週間表示）"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:paddingVertical="8dp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="32dp"
+                        android:layout_marginBottom="12dp"
+                        android:text="1週間分（日〜土）の予定一覧を曜日ごとに確認できます。"
+                        android:textSize="12sp"
+                        android:textColor="@color/text_tertiary" />
+
+                    <RadioButton
                         android:id="@+id/radioDefaultDay"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

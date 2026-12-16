@@ -20,22 +20,23 @@ class SettingsUsabilityFragment : Fragment() {
 
         val radioGroup = view.findViewById<RadioGroup>(R.id.radioGroupDefaultView)
         val radioMonth = view.findViewById<RadioButton>(R.id.radioDefaultMonth)
+        val radioWeek = view.findViewById<RadioButton>(R.id.radioDefaultWeek)
         val radioDay = view.findViewById<RadioButton>(R.id.radioDefaultDay)
 
         val appPrefs = requireContext().getSharedPreferences(CuraConstants.PREFS_APP, Context.MODE_PRIVATE)
         val currentDefault = appPrefs.getString(CuraConstants.KEY_DEFAULT_TIMETABLE_VIEW, CuraConstants.VIEW_MODE_MONTH)
 
-        if (currentDefault == CuraConstants.VIEW_MODE_DAY) {
-            radioDay.isChecked = true
-        } else {
-            radioMonth.isChecked = true
+        when (currentDefault) {
+            CuraConstants.VIEW_MODE_DAY -> radioDay.isChecked = true
+            CuraConstants.VIEW_MODE_WEEK -> radioWeek.isChecked = true
+            else -> radioMonth.isChecked = true
         }
 
         radioGroup.setOnCheckedChangeListener { _, checkedId ->
-            val newMode = if (checkedId == R.id.radioDefaultDay) {
-                CuraConstants.VIEW_MODE_DAY
-            } else {
-                CuraConstants.VIEW_MODE_MONTH
+            val newMode = when (checkedId) {
+                R.id.radioDefaultDay -> CuraConstants.VIEW_MODE_DAY
+                R.id.radioDefaultWeek -> CuraConstants.VIEW_MODE_WEEK
+                else -> CuraConstants.VIEW_MODE_MONTH
             }
             appPrefs.edit().putString(CuraConstants.KEY_DEFAULT_TIMETABLE_VIEW, newMode).apply()
         }

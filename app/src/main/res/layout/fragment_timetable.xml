@@ -15,24 +15,25 @@
         android:elevation="0dp"
         android:paddingTop="12dp">
 
-        <!-- Custom Header with Month/Day Selector -->
+        <!-- Custom Header with Month/Week/Day Selector -->
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:paddingHorizontal="12dp">
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_alignParentStart="true"
+                android:layout_toStartOf="@id/rightHeaderControls"
                 android:layout_centerVertical="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <ImageButton
                     android:id="@+id/prevDayButton"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
                     android:padding="4dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_chevron_left"
@@ -41,19 +42,22 @@
 
                 <TextView
                     android:id="@+id/selectedDateText"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="4dp"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
                     android:text=""
-                    android:textSize="15sp"
+                    android:textSize="14sp"
                     android:textStyle="bold"
                     android:textColor="@color/cyber_cyan"
                     android:fontFamily="sans-serif-medium" />
 
                 <ImageButton
                     android:id="@+id/nextDayButton"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
                     android:padding="4dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_chevron_right"
@@ -63,10 +67,12 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/rightHeaderControls"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
+                android:layout_marginStart="4dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -75,15 +81,15 @@
                     android:layout_width="wrap_content"
                     android:layout_height="28dp"
                     android:gravity="center"
-                    android:paddingHorizontal="10dp"
-                    android:layout_marginEnd="8dp"
+                    android:paddingHorizontal="8dp"
+                    android:layout_marginEnd="6dp"
                     android:text="今日"
                     android:textSize="12sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
                     android:background="@drawable/bg_today_pill" />
 
-                <!-- Mode Toggle: Segmented Control [日 | 月] -->
+                <!-- Mode Toggle: Segmented Control [日 | 週 | 月] -->
                 <LinearLayout
                     android:id="@+id/viewModeToggleGroup"
                     android:layout_width="wrap_content"
@@ -94,7 +100,7 @@
 
                     <TextView
                         android:id="@+id/btnModeDay"
-                        android:layout_width="32dp"
+                        android:layout_width="28dp"
                         android:layout_height="match_parent"
                         android:gravity="center"
                         android:text="日"
@@ -104,8 +110,18 @@
                         android:background="@drawable/bg_segmented_selected" />
 
                     <TextView
+                        android:id="@+id/btnModeWeek"
+                        android:layout_width="28dp"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:text="週"
+                        android:textSize="12sp"
+                        android:textColor="@color/text_secondary"
+                        android:background="@android:color/transparent" />
+
+                    <TextView
                         android:id="@+id/btnModeMonth"
-                        android:layout_width="32dp"
+                        android:layout_width="28dp"
                         android:layout_height="match_parent"
                         android:gravity="center"
                         android:text="月"
@@ -118,7 +134,7 @@
                     android:id="@+id/btnExportSchedule"
                     android:layout_width="28dp"
                     android:layout_height="28dp"
-                    android:layout_marginStart="8dp"
+                    android:layout_marginStart="6dp"
                     android:padding="4dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_export_schedule"
@@ -280,6 +296,13 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:visibility="visible" />
+
+        <!-- Week Agenda ViewPager -->
+        <androidx.viewpager2.widget.ViewPager2
+            android:id="@+id/weekViewPager"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
 
         <!-- Daily Timeline ViewPager -->
         <androidx.viewpager2.widget.ViewPager2

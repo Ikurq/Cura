@@ -137,7 +137,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="予定画面の初期表示（月表示 / 日表示）"
+                        android:text="予定画面の初期表示（月表示 / 週表示 / 日表示）"
                         android:textSize="12sp"
                         android:textColor="@color/text_secondary" />
                 </LinearLayout>

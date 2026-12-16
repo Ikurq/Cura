@@ -25,6 +25,7 @@ object CuraConstants {
     // Usability / View Preferences
     const val KEY_DEFAULT_TIMETABLE_VIEW = "default_timetable_view"
     const val VIEW_MODE_MONTH = "MONTH"
+    const val VIEW_MODE_WEEK = "WEEK"
     const val VIEW_MODE_DAY = "DAY"
 
     // Alarm Keys
