@@ -122,4 +122,67 @@ class WeekCalendarHelperTest {
         val crossYearDays = WeekCalendarHelper.generateWeekDays(createCal(2026, Calendar.DECEMBER, 30))
         assertEquals("2026/12/27〜2027/1/2", WeekCalendarHelper.formatWeekRangeTitle(crossYearDays))
     }
+
+    @Test
+    fun calculateEventMinutes_computesStartEndAndClampsMidnight() {
+        val start = createCal(2026, Calendar.DECEMBER, 28, 18, 15).timeInMillis
+        val end = createCal(2026, Calendar.DECEMBER, 28, 23, 15).timeInMillis
+        val (s1, e1) = WeekCalendarHelper.calculateEventMinutes(start, end)
+        assertEquals(18 * 60 + 15, s1)
+        assertEquals(23 * 60 + 15, e1)
+
+        // 終了時刻未指定の場合はデフォルト60分
+        val (s2, e2) = WeekCalendarHelper.calculateEventMinutes(start, null)
+        assertEquals(18 * 60 + 15, s2)
+        assertEquals(19 * 60 + 15, e2)
+
+        // 日跨ぎイベントは当日24:00 (1440分) にクランプ
+        val lateStart = createCal(2026, Calendar.DECEMBER, 28, 23, 0).timeInMillis
+        val nextDayEnd = createCal(2026, Calendar.DECEMBER, 29, 2, 0).timeInMillis
+        val (s3, e3) = WeekCalendarHelper.calculateEventMinutes(lateStart, nextDayEnd)
+        assertEquals(23 * 60, s3)
+        assertEquals(24 * 60, e3)
+
+        // タスク等 startTimeMillis == 0L の場合は fallbackSortMinutes を開始時刻として利用
+        val (s4, e4) = WeekCalendarHelper.calculateEventMinutes(
+            startTimeMillis = 0L,
+            endTimeMillis = null,
+            fallbackSortMinutes = 14L * 60L
+        )
+        assertEquals(14 * 60, s4)
+        assertEquals(15 * 60, e4)
+    }
+
+    @Test
+    fun resolveOverlapColumns_assignsColumnsForOverlappingEvents() {
+        val intervals = listOf(
+            "e1" to (9 * 60 to 11 * 60),   // 09:00-11:00
+            "e2" to (10 * 60 to 12 * 60),  // 10:00-12:00 (overlaps e1)
+            "e3" to (11 * 60 to 12 * 60),  // 11:00-12:00 (fits under e1, overlaps e2)
+            "e4" to (15 * 60 to 17 * 60)   // 15:00-17:00 (isolated)
+        )
+
+        val layout = WeekCalendarHelper.resolveOverlapColumns(intervals).associateBy { it.eventId }
+
+        assertEquals(0, layout["e1"]!!.columnIndex)
+        assertEquals(2, layout["e1"]!!.columnCount)
+
+        assertEquals(1, layout["e2"]!!.columnIndex)
+        assertEquals(2, layout["e2"]!!.columnCount)
+
+        assertEquals(0, layout["e3"]!!.columnIndex)
+        assertEquals(2, layout["e3"]!!.columnCount)
+
+        assertEquals(0, layout["e4"]!!.columnIndex)
+        assertEquals(1, layout["e4"]!!.columnCount)
+    }
+
+    @Test
+    fun calculateInitialScrollHour_centersAroundEarliestEventOrDefault() {
+        assertEquals(8, WeekCalendarHelper.calculateInitialScrollHour(emptyList()))
+        assertEquals(8, WeekCalendarHelper.calculateInitialScrollHour(listOf(9 * 60, 14 * 60)))
+        assertEquals(13, WeekCalendarHelper.calculateInitialScrollHour(listOf(14 * 60, 18 * 60 + 15)))
+        assertEquals(0, WeekCalendarHelper.calculateInitialScrollHour(listOf(30)))
+        assertEquals(14, WeekCalendarHelper.calculateInitialScrollHour(listOf(20 * 60)))
+    }
 }

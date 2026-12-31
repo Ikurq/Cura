@@ -13,9 +13,18 @@ data class WeekDay(
     val startOfDayMillis: Long
 )
 
+data class PositionedWeekEvent(
+    val eventId: String,
+    val startMinutes: Int,
+    val endMinutes: Int,
+    val columnIndex: Int,
+    val columnCount: Int
+)
+
 object WeekCalendarHelper {
 
     const val DAYS_IN_WEEK = 7
+    const val MINUTES_IN_DAY = 24 * 60
     private const val MILLIS_PER_DAY = 24L * 60L * 60L * 1000L
 
     /**
@@ -135,5 +144,114 @@ object WeekCalendarHelper {
             Calendar.SATURDAY -> "土"
             else -> ""
         }
+    }
+
+    /**
+     * 開始・終了時刻（ミリ秒）またはソート用分数から、当日0時起点の (開始分, 終了分) を算出する。
+     */
+    fun calculateEventMinutes(
+        startTimeMillis: Long,
+        endTimeMillis: Long?,
+        fallbackSortMinutes: Long = 0L,
+        defaultDurationMinutes: Int = 60,
+        minDurationMinutes: Int = 30,
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): Pair<Int, Int> {
+        val startMinutes = if (startTimeMillis > 0L) {
+            val cal = Calendar.getInstance(timeZone).apply { timeInMillis = startTimeMillis }
+            cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        } else {
+            fallbackSortMinutes.toInt().coerceIn(0, MINUTES_IN_DAY - 1)
+        }
+
+        val durationMinutes = if (startTimeMillis > 0L && endTimeMillis != null && endTimeMillis > startTimeMillis) {
+            ((endTimeMillis - startTimeMillis) / 60_000L).toInt().coerceAtLeast(minDurationMinutes)
+        } else {
+            defaultDurationMinutes
+        }
+
+        val endMinutes = (startMinutes + durationMinutes).coerceAtMost(MINUTES_IN_DAY)
+        return startMinutes to endMinutes
+    }
+
+    /**
+     * 同一日内で時間が重なり合う予定を、Googleカレンダー方式で横分割レイアウトに割り当てる。
+     */
+    fun resolveOverlapColumns(
+        intervals: List<Pair<String, Pair<Int, Int>>>
+    ): List<PositionedWeekEvent> {
+        if (intervals.isEmpty()) return emptyList()
+
+        val sorted = intervals.sortedWith(
+            compareBy<Pair<String, Pair<Int, Int>>> { it.second.first }
+                .thenByDescending { it.second.second - it.second.first }
+        )
+
+        val result = mutableListOf<PositionedWeekEvent>()
+        var cluster = mutableListOf<Pair<String, Pair<Int, Int>>>()
+        var clusterMaxEnd = -1
+
+        fun flushCluster(items: List<Pair<String, Pair<Int, Int>>>) {
+            val columnEndTimes = mutableListOf<Int>()
+            val assigned = mutableListOf<Pair<Pair<String, Pair<Int, Int>>, Int>>()
+
+            for (item in items) {
+                val start = item.second.first
+                val end = item.second.second
+                var placedCol = -1
+                for (col in columnEndTimes.indices) {
+                    if (columnEndTimes[col] <= start) {
+                        placedCol = col
+                        columnEndTimes[col] = end
+                        break
+                    }
+                }
+                if (placedCol == -1) {
+                    placedCol = columnEndTimes.size
+                    columnEndTimes.add(end)
+                }
+                assigned.add(item to placedCol)
+            }
+
+            val totalCols = columnEndTimes.size.coerceAtLeast(1)
+            for ((item, col) in assigned) {
+                result.add(
+                    PositionedWeekEvent(
+                        eventId = item.first,
+                        startMinutes = item.second.first,
+                        endMinutes = item.second.second,
+                        columnIndex = col,
+                        columnCount = totalCols
+                    )
+                )
+            }
+        }
+
+        for (item in sorted) {
+            val start = item.second.first
+            val end = item.second.second
+            if (cluster.isNotEmpty() && start >= clusterMaxEnd) {
+                flushCluster(cluster)
+                cluster = mutableListOf()
+                clusterMaxEnd = -1
+            }
+            cluster.add(item)
+            if (end > clusterMaxEnd) {
+                clusterMaxEnd = end
+            }
+        }
+        if (cluster.isNotEmpty()) {
+            flushCluster(cluster)
+        }
+
+        return result
+    }
+
+    /**
+     * 週間タイムグリッドの初期スクロール開始時刻（時）を算出する。
+     */
+    fun calculateInitialScrollHour(startMinutesList: List<Int>, defaultHour: Int = 8): Int {
+        val earliest = startMinutesList.minOrNull() ?: return defaultHour
+        return ((earliest / 60) - 1).coerceIn(0, 14)
     }
 }

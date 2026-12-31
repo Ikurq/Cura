@@ -241,7 +241,7 @@ class TimetableFragment : Fragment() {
         binding.monthViewPager.visibility = if (mode == ViewMode.MONTH) View.VISIBLE else View.GONE
         binding.weekViewPager.visibility = if (mode == ViewMode.WEEK) View.VISIBLE else View.GONE
         binding.timetableViewPager.visibility = if (mode == ViewMode.DAY) View.VISIBLE else View.GONE
-        binding.dayOfWeekHeaderLayout.visibility = if (mode == ViewMode.DAY) View.GONE else View.VISIBLE
+        binding.dayOfWeekHeaderLayout.visibility = if (mode == ViewMode.MONTH) View.VISIBLE else View.GONE
 
         updateModeTabStyles(mode)
 
