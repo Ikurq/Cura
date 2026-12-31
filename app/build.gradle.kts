@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.voicevox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "2.45"
+        versionCode = 22
+        versionName = "2.46"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
