@@ -139,6 +139,9 @@ class MainActivity : AppCompatActivity() {
         setupNavigation()
         setupCharacterDialogue()
         handleNavigationIntent(intent)
+
+        // 起動時の自動アップデート確認（新バージョンがあればアプリ内DLを提案）
+        AppUpdateHelper.checkOnStartup(this, lifecycleScope)
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -818,6 +821,8 @@ class MainActivity : AppCompatActivity() {
             startActivity(intent)
             return
         }
+
+        AppUpdateHelper.resumePendingInstallIfPermitted(this)
 
         updatePlayerStatus()
         updateDashboardInfo()

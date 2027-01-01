@@ -27,6 +27,7 @@ object CuraConstants {
     const val VIEW_MODE_MONTH = "MONTH"
     const val VIEW_MODE_WEEK = "WEEK"
     const val VIEW_MODE_DAY = "DAY"
+    const val KEY_SKIPPED_UPDATE_VERSION = "skipped_update_version"
 
     // Alarm Keys
     const val KEY_ALARM_LIST = "alarmListJSON"
